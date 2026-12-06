@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -42,7 +43,7 @@ import java.time.LocalDate
 /**
  * Hauptansicht wie im Web-HelloBaby: Kopf „Hello <Name>“ mit der einen
  * Hauptaktion „+ Eintrag“, Tagebuch-Wahl als Segmentschalter, darunter die
- * Reiter Start, Tag, Monat, Favoriten und Galerie.
+ * Reiter Start, Tag, Monat, Favoriten, Galerie und Verlauf.
  */
 @Composable
 fun HauptScreen(
@@ -56,6 +57,8 @@ fun HauptScreen(
     val snackbar = remember { SnackbarHostState() }
     var aktivesDiary by remember { mutableStateOf(settings.activeDiary) }
     var ladeZaehler by remember { mutableIntStateOf(0) }
+    // Hier oben, damit der gewählte Zeitraum einen Reiterwechsel übersteht.
+    var verlaufZeitraum by rememberSaveable { mutableStateOf(VERLAUF_STANDARD) }
     val offline by OfflineStatus.zustand.collectAsState()
     val meldung: (String) -> Unit = { text -> scope.launch { snackbar.showSnackbar(text) } }
 
@@ -148,6 +151,11 @@ fun HauptScreen(
                 Reiter.MONAT -> MonatInhalt(api, aktivesDiary, schluessel, onNavigate, meldung)
                 Reiter.FAVORITEN -> FavoritenInhalt(api, aktivesDiary, schluessel, onNavigate, meldung)
                 Reiter.GALERIE -> GalerieInhalt(api, aktivesDiary, schluessel, onNavigate)
+                Reiter.VERLAUF -> VerlaufInhalt(
+                    settings, api, aktivesDiary, schluessel,
+                    zeitraum = verlaufZeitraum,
+                    onZeitraum = { verlaufZeitraum = it },
+                )
             }
         }
     }
