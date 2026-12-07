@@ -32,8 +32,8 @@ android {
         // Muss ueber dem versionCode der installierten Flutter-App liegen
         // (zuletzt 7); Updates per Sideloading verlangen steigende Codes.
         // Die CI uebergibt -PbuildNumber=100+run_number, lokal gilt der Fallback.
-        versionCode = (findProperty("buildNumber") as String?)?.toIntOrNull() ?: 13
-        versionName = "3.5.0"
+        versionCode = (findProperty("buildNumber") as String?)?.toIntOrNull() ?: 14
+        versionName = "3.5.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

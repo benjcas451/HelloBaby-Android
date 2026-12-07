@@ -6,8 +6,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import ch.tschir.hellobaby.data.ApiService
 import ch.tschir.hellobaby.data.AppSettings
 import ch.tschir.hellobaby.data.MedienClient
@@ -18,6 +22,7 @@ import ch.tschir.hellobaby.ui.HauptScreen
 import ch.tschir.hellobaby.ui.MhTheme
 import ch.tschir.hellobaby.ui.PapierkorbScreen
 import ch.tschir.hellobaby.ui.SettingsScreen
+import ch.tschir.hellobaby.ui.VERLAUF_STANDARD
 import ch.tschir.hellobaby.ui.VideoPlayerScreen
 
 /** Reiter der Hauptansicht – wie im Web-HelloBaby. */
@@ -71,6 +76,11 @@ private fun Navigation(settings: AppSettings, api: ApiService) {
         if (stack.size > 1) stack.removeAt(stack.lastIndex)
     }
 
+    // Gewählter Zeitraum im Reiter „Verlauf“. Hier und nicht in der
+    // Hauptansicht: die verlässt die Anzeige, sobald ein anderer Bildschirm
+    // (Eintrag, Einstellungen, Galerie) darüberliegt, und vergäße ihn dabei.
+    var verlaufZeitraum by rememberSaveable { mutableStateOf(VERLAUF_STANDARD) }
+
     val oben = stack.last()
     // Zurück aus einem Reiter führt erst zum Start, dann aus der App.
     val zumStart = stack.size == 1 && oben is Ziel.Haupt && oben.reiter != Reiter.START
@@ -84,6 +94,8 @@ private fun Navigation(settings: AppSettings, api: ApiService) {
             api = api,
             reiter = ziel.reiter,
             tag = ziel.tag,
+            verlaufZeitraum = verlaufZeitraum,
+            onVerlaufZeitraum = { verlaufZeitraum = it },
             onNavigate = ::push,
         )
 
