@@ -22,7 +22,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -51,14 +50,14 @@ fun HauptScreen(
     api: ApiService,
     reiter: Reiter,
     tag: String?,
+    verlaufZeitraum: String,
+    onVerlaufZeitraum: (String) -> Unit,
     onNavigate: (Ziel) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var aktivesDiary by remember { mutableStateOf(settings.activeDiary) }
     var ladeZaehler by remember { mutableIntStateOf(0) }
-    // Hier oben, damit der gewählte Zeitraum einen Reiterwechsel übersteht.
-    var verlaufZeitraum by rememberSaveable { mutableStateOf(VERLAUF_STANDARD) }
     val offline by OfflineStatus.zustand.collectAsState()
     val meldung: (String) -> Unit = { text -> scope.launch { snackbar.showSnackbar(text) } }
 
@@ -154,7 +153,7 @@ fun HauptScreen(
                 Reiter.VERLAUF -> VerlaufInhalt(
                     settings, api, aktivesDiary, schluessel,
                     zeitraum = verlaufZeitraum,
-                    onZeitraum = { verlaufZeitraum = it },
+                    onZeitraum = onVerlaufZeitraum,
                 )
             }
         }

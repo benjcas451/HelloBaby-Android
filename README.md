@@ -6,7 +6,7 @@ komplett lokal oder gegen eine eigene Server-API.
 
 - **Sprache/UI:** Kotlin, Jetpack Compose (Material 3 mit dem Familien-Designsystem „Minze & Honig 2.0“, Schrift Figtree, eigene Liniensymbole)
 - **applicationId:** `ch.tschir.HelloBaby` (identisch zur Flutter-App → Installation ist ein Update)
-- **Version:** 3.5.0, versionCode lokal 13, in CI `100 + run_number`
+- **Version:** 3.5.1, versionCode lokal 14, in CI `100 + run_number`
 - **Verteilung:** signiertes APK über GitHub-Releases + App Bundle in den Play-Track `alpha`
 
 ## Funktionsumfang
