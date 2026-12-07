@@ -27,6 +27,7 @@ enum class Reiter(val titel: String) {
     MONAT("Monat"),
     FAVORITEN("Favoriten"),
     GALERIE("Galerie"),
+    VERLAUF("Verlauf"),
 }
 
 /** Ziele der einfachen, eigenen Navigation (Back-Stack als Liste). */

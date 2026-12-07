@@ -144,6 +144,27 @@ class ApiService(context: Context) {
         )
     }
 
+    /**
+     * Fertig gerechnete Antwort für die Ansicht „Verlauf“ als Rohtext nach
+     * dem Verlauf-Vertrag (`stats.php?verlauf=6m|1j|alles&diary=…`). Die App
+     * rechnet hier nichts selbst; die lokale Ablage hat deshalb keinen Verlauf.
+     *
+     * Bewusst am Zwischenspeicher von [get] vorbei: Ohne Verbindung soll der
+     * Fehler ankommen, damit die Ansicht ihren eigenen letzten Stand mit
+     * „Stand: …“ zeigt, statt eine alte Antwort als frisch auszugeben.
+     */
+    suspend fun getVerlauf(zeitraum: String, diary: String): String {
+        if (isLocal) throw ApiException("Die lokale Ablage liefert keinen Verlauf.")
+        val url = "$apiBase/stats.php".toHttpUrlOrNull()?.newBuilder()
+            ?.addQueryParameter("verlauf", zeitraum)
+            ?.addQueryParameter("diary", diary)
+            ?.build()
+            ?: throw ApiException("Die Server-URL ist ungültig. Bitte in den Einstellungen prüfen.")
+        val text = ausfuehrenRoh(Request.Builder().url(url).auth().get().build())
+        OfflineStatus.melde(null)
+        return text
+    }
+
     /** Frischer Zufallstag; meidet [exclude], wenn mehrere Tage existieren. */
     suspend fun getRandomDate(diary: String, exclude: String?): String? {
         if (isLocal) {

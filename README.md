@@ -6,15 +6,16 @@ komplett lokal oder gegen eine eigene Server-API.
 
 - **Sprache/UI:** Kotlin, Jetpack Compose (Material 3 mit dem Familien-Designsystem „Minze & Honig 2.0“, Schrift Figtree, eigene Liniensymbole)
 - **applicationId:** `ch.tschir.HelloBaby` (identisch zur Flutter-App → Installation ist ein Update)
-- **Version:** 3.4.0, versionCode lokal 12, in CI `100 + run_number`
+- **Version:** 3.5.0, versionCode lokal 13, in CI `100 + run_number`
 - **Verteilung:** signiertes APK über GitHub-Releases + App Bundle in den Play-Track `alpha`
 
 ## Funktionsumfang
 
 - Zwei Tagebücher (Schwangerschaft/Entwicklung) mit dynamischen Feldern
-- Hauptansicht wie im Web: Reiter Start, Tag, Monat, Favoriten, Galerie;
-  Start zeigt die letzten Einträge und „Stöbern“ (zufälliger Tag, alle Bilder,
-  Favoriten, Papierkorb)
+- Hauptansicht wie im Web: Reiter Start, Tag, Monat, Favoriten, Galerie,
+  Verlauf; Start zeigt die letzten Einträge und „Stöbern“ (zufälliger Tag,
+  alle Bilder, Favoriten, Papierkorb)
+- Verlauf: Messwerte des Tagebuchs als Kurven über 6 Monate, 1 Jahr oder alles
 - Eintrag erstellen mit Fotos/Videos (Galerie-Picker, Kamera), Upload-Fortschritt
 - Datenquellen: lokal (SQLite + Medienordner) oder Server-API
   (API-Key, mTLS-Client-Zertifikat aus SAF-Ordner oder Cloudflare
@@ -62,6 +63,8 @@ data/ClientCertificates.kt     PEM (crt/key) -> SSLSocketFactory, inkl. PKCS#1->
 data/CertSource.kt             SAF-Ordner mit client.crt/client.key
 data/AppSettings.kt            Prefs + Flutter-Migration
 ui/…                           Compose-UI (Home, Create, Listen, Medien, Papierkorb, Settings)
+ui/VerlaufScreen.kt            Reiter „Verlauf“: Abruf, letzter Stand, Beispiel im lokalen Modus
+ui/MhVerlauf.kt, MhDiagramm.kt Diagramm-Baustein aus dem Guide-Bausatz (unverändert)
 ```
 
 `ApiService` ist die einzige Schnittstelle der UI: je nach eingestelltem
@@ -110,6 +113,7 @@ alle Antworten sind JSON. Fehler als `{"error": "..."}` mit passendem Status.
 | Endpunkt | Zweck |
 |---|---|
 | `GET /api/stats.php?diary=<id>` | erster/letzter Eintrag + zufälliges Datum |
+| `GET /api/stats.php?verlauf=6m\|1j\|alles&diary=<id>` | fertig gerechnete Antwort für den Reiter „Verlauf“ (Verlauf-Vertrag Version 1): Kennzahlen und je Messfeld eine zeitgetreue Kurve |
 | `GET /api/entries.php?date=YYYY-MM-DD&diary=<id>` | Einträge eines Tages |
 | `GET /api/entries.php?year=&month=&diary=<id>` | Einträge eines Monats |
 | `GET /api/entries.php?favorites=1&diary=<id>` | Favoriten |
@@ -208,6 +212,32 @@ dem, sodass eine HTML-Seite mit Status 200 ankommt. `ApiService` erkennt das
 am Host der finalen Anfrage (Subdomain von `cloudflareaccess.com`) bzw. an
 einem 403 mit `cf-ray`-Header und meldet es als Token-Problem.
 
+## Ansicht „Verlauf“
+
+Der sechste Reiter zeigt die Messwerte des gewählten Tagebuchs als Kurven
+(Entwicklung: Gewicht, Größe, Kopfumfang; Schwangerschaft: Gewicht,
+Bauchumfang) über 6 Monate, 1 Jahr oder alles, darüber die Kennzahlen
+„… zuletzt“. **Der Server rechnet alles aus, die App zeichnet nur** (Format:
+`docs/verlauf-vertrag.md` im Repo DesignGuide, Version 1). Kommt auf dem
+Server ein Diagramm dazu, erscheint es ohne neues Release.
+
+- `ui/MhVerlauf.kt`: Modell, Einlesen, Skala und Zahlformat, Zwischenspeicher,
+  Ablauf „Server, sonst letzter Stand“. `ui/MhDiagramm.kt`: Balken, Kurve,
+  Ring, Legende, Hinweis beim Antippen, Werte als Tabelle. Beide Dateien
+  kommen unverändert aus dem Guide-Bausatz (`native/android`).
+- `ui/VerlaufScreen.kt`: der Reiter selbst. Er lädt neu, wenn Tagebuch oder
+  Zeitraum wechseln oder die Verbindung zurückkommt.
+- **Ohne Verbindung** erscheint die zuletzt geladene Antwort des Tagebuchs und
+  Zeitraums mit „Stand: …“; gibt es keine, ein Satz statt leerer Diagramme.
+  Der Abruf geht dafür am allgemeinen Zwischenspeicher (siehe
+  „Offline-Betrieb“) vorbei, sonst gälte eine alte Antwort als frisch. Der
+  Stand hängt am Zugang (Modus + Server-URL, gehasht).
+- **Lokaler Modus:** Die lokale Ablage hat keinen Server, der rechnet. Dort
+  erscheint eine fest mitgelieferte Beispielantwort
+  (`assets/verlauf/hellobaby-<tagebuch>-<zeitraum>.json`, erfundene Zahlen),
+  als Beispiel gekennzeichnet. Die App rechnet auch dort nichts selbst und
+  zeigt die eigenen lokalen Einträge im Verlauf nicht.
+
 ## Offline-Betrieb
 
 Bricht die Verbindung weg, bleibt die App benutzbar. Die Logik sitzt im
@@ -264,6 +294,10 @@ gesetzt, weil ein Stück über eine langsame Leitung entsprechend lange braucht.
 ./gradlew :app:testDebugUnitTest
 ```
 
+`MhVerlaufTest` prüft das Einlesen des Verlauf-Vertrags und den Ablauf
+„Server, sonst letzter Stand“, `VerlaufAbrufTest` den Abruf über `ApiService`
+gegen einen nachgestellten Server (Adresse, Kopfzeilen, Fehler, fehlende
+Verbindung), `VerlaufScreenTest` die mitgelieferten Beispielantworten.
 `PapierkorbTest` prüft, wie die App die Papierkorb-Liste des Servers liest und
 beschriftet. `StueckUploadTest` prüft das Hochladen in Stücken gegen einen nachgestellten
 Server (MockWebServer): Reihenfolge und Inhalt der Stücke, Fortsetzen nach
