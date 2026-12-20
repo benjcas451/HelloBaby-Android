@@ -66,10 +66,10 @@ jobs:
         with:
           repo_token: ${{ secrets.GITHUB_TOKEN }}
           file: app/build/outputs/apk/release/app-release.apk
-          asset_name: HelloBaby-v3.0.0-${{ github.run_number }}.apk
-          tag: v3.0.0-${{ github.run_number }}
+          asset_name: HelloBaby-v3.5.2-${{ github.run_number }}.apk
+          tag: v3.5.2-${{ github.run_number }}
           overwrite: true
-          body: "HelloBaby! v3.0.0 (Lauf ${{ github.run_number }}) – signiertes APK zur Direktinstallation (Update über die installierte Flutter-App); Play-Upload erfolgt als App Bundle"
+          body: "HelloBaby! v3.5.2 (Lauf ${{ github.run_number }}) – signiertes APK zur Direktinstallation (Update über die installierte Flutter-App); Play-Upload erfolgt als App Bundle"
 
       # Track-Namen sind case-sensitiv; wie bei den Geschwister-Apps heißt
       # der Closed-Testing-Track "alpha".
