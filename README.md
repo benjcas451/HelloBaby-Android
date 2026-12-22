@@ -6,7 +6,7 @@ komplett lokal oder gegen eine eigene Server-API.
 
 - **Sprache/UI:** Kotlin, Jetpack Compose (Material 3 mit dem Familien-Designsystem „Minze & Honig 2.0“, Schrift Figtree, eigene Liniensymbole)
 - **applicationId:** `ch.tschir.HelloBaby` (identisch zur Flutter-App → Installation ist ein Update)
-- **Version:** 3.5.1, versionCode lokal 14, in CI `100 + run_number`
+- **Version:** 3.5.2, versionCode lokal 15, in CI `100 + run_number`
 - **Verteilung:** signiertes APK über GitHub-Releases + App Bundle in den Play-Track `alpha`
 
 ## Funktionsumfang
@@ -107,12 +107,13 @@ sucht den Ordner deshalb beim Lesen anhand seines Namens im aktuellen
 
 ## REST-API
 
-Basis-URL konfiguriert der Nutzer; alle Endpunkte liegen unter `<base>/api`,
-alle Antworten sind JSON. Fehler als `{"error": "..."}` mit passendem Status.
+Basis-URL konfiguriert der Nutzer; alle Endpunkte liegen unter `<base>/api`.
+Antworten sind JSON, Fehler kommen als `{"error": "…"}` mit passendem HTTP-Status. Ausnahme: `thumb.php`,
+`media.php` und die Papierkorb-Vorschau liefern Dateien, ihre Fehler kommen als kurzer Text.
 
 | Endpunkt | Zweck |
 |---|---|
-| `GET /api/stats.php?diary=<id>` | erster/letzter Eintrag + zufälliges Datum |
+| `GET /api/stats.php?diary=<id>` | erster/letzter Eintrag und zufälliges Datum: `{"first": "24.03.2026", "last": "10.06.2026", "random_date": "2026-05-02"}`; optional `&exclude_date=YYYY-MM-DD` (sendet nur die Android-App) |
 | `GET /api/stats.php?verlauf=6m\|1j\|alles&diary=<id>` | fertig gerechnete Antwort für den Reiter „Verlauf“ (Verlauf-Vertrag Version 1): Kennzahlen und je Messfeld eine zeitgetreue Kurve |
 | `GET /api/entries.php?date=YYYY-MM-DD&diary=<id>` | Einträge eines Tages |
 | `GET /api/entries.php?year=&month=&diary=<id>` | Einträge eines Monats |
@@ -121,13 +122,16 @@ alle Antworten sind JSON. Fehler als `{"error": "..."}` mit passendem Status.
 | `POST /api/entries.php?upload=init` | Medium anmelden (`name`, `size`) → `upload_id`, `chunk_size` |
 | `POST /api/entries.php?upload=chunk&id=…&offset=…` | ein Stück als Roh-Body (`application/octet-stream`) |
 | `GET /api/entries.php?upload=status&id=…` | Stand eines Uploads: `received`, `complete`, `bereit` |
-| `POST /api/entries.php` | Eintrag anlegen; Medien als `uploads[]` (Kennungen der fertigen Uploads) |
+| `POST /api/entries.php` | Eintrag anlegen: Felder je Tagebuch + `kalender_datum`, `von_name`, `diary`, Medien als `uploads[]` (Kennungen der fertigen Uploads); Antwort `{"success": true, "id": 42}` |
 | `DELETE /api/entries.php?id=<id>&diary=<id>` | Eintrag löschen – der Server legt ihn samt Medien 30 Tage in den Papierkorb |
 | `GET /api/entries.php?papierkorb=liste` | Papierkorb: gelöschte Einträge beider Tagebücher |
 | `POST /api/entries.php?papierkorb=wiederherstellen` | Eintrag samt Medien zurückholen (`kennung`) |
 | `POST /api/entries.php?papierkorb=loeschen` | Eintrag endgültig entfernen (`kennung`) |
 | `POST /api/favorite.php` | Favorit umschalten, Body `{"id":…, "diary":"…"}` |
 | `GET /api/gallery.php?folder=uploads/<ordner>` | Dateien einer Galerie |
+| `GET /api/entries.php?papierkorb=vorschau&kennung=…&datei=…&w=400` | Vorschaubild (JPEG) einer Datei im Papierkorb |
+| `GET /api/thumb.php?file=uploads/<ordner>/<datei>&w=400` | Vorschaubild bzw. Video-Standbild als JPEG |
+| `GET /api/media.php?file=uploads/<ordner>/<datei>` | die Datei selbst; `&download=1` liefert sie als Download |
 
 Medien holt die App über `/api/thumb.php?file=…&w=400` (Vorschaubilder und
 Video-Poster) und `/api/media.php?file=…` (die Datei selbst; `&download=1`
@@ -161,8 +165,8 @@ zurück. Die App wiederholt sie deshalb bei einem Verbindungsfehler selbst.
 
 Kennt der Server das Verfahren nicht (älterer Stand), fällt die App auf die
 eine multipart-Anfrage mit `images[]` zurück. Erkennbar ist das an der
-Antwort auf die erste Anmeldung: `400` ohne das Feld `upload_fehler`, das der
-neue Server jeder Ablehnung mitgibt.
+Antwort auf die erste Anmeldung: `400`, `404` oder `405` ohne das Feld
+`upload_fehler`, das der neue Server jeder Ablehnung mitgibt.
 
 ### Papierkorb (seit 3.3.0)
 
@@ -212,13 +216,69 @@ dem, sodass eine HTML-Seite mit Status 200 ankommt. `ApiService` erkennt das
 am Host der finalen Anfrage (Subdomain von `cloudflareaccess.com`) bzw. an
 einem 403 mit `cf-ray`-Header und meldet es als Token-Problem.
 
+### Eigenen Server einrichten
+
+Die Server-Seite gehört nicht zu diesem Repo. Ein HelloBaby-Server ist deutlich aufwendiger als der eines
+einfachen Trackers: Er speichert Fotos und Videos, erzeugt Vorschaubilder und nimmt große Dateien in Stücken
+an. Gebraucht werden HTTPS, PHP, MariaDB/MySQL, Speicherplatz für die Medien und ein Programm für
+Vorschaubilder (der Server der Entwickler nutzt ffmpeg).
+
+- **Tabellen:** eine je Tagebuch mit den Spalten `id` (zählt automatisch hoch), `kalender_datum`, `bilder`
+  (Medienordner, z. B. `uploads/20260610_143000_ab12cd`, leer ohne Medien), `von_name`, `favorit` (0/1,
+  Vorgabe 0) und `created_at` (setzt die Datenbank). Dazu die Felder des Tagebuchs als Text –
+  Schwangerschaft: `gewicht`, `bauchumfang`, `empfinden`, `gelueste`, `sonstiges`; Entwicklung: `gewicht`,
+  `groesse`, `kopfumfang`, `notiz`, `sonstiges`.
+
+  Für MariaDB oder MySQL legen diese Befehle die beiden Tabellen an (`bdata` = Schwangerschaft,
+  `edata` = Entwicklung; die Namen sind frei wählbar):
+
+  ```sql
+  CREATE TABLE bdata (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    kalender_datum DATE NOT NULL,
+    von_name TEXT NOT NULL,
+    bilder TEXT NOT NULL,
+    favorit TINYINT(1) NOT NULL DEFAULT 0,
+    gewicht TEXT NOT NULL,
+    bauchumfang TEXT NOT NULL,
+    empfinden TEXT NOT NULL,
+    gelueste TEXT NOT NULL,
+    sonstiges TEXT NULL
+  ) CHARACTER SET utf8mb4;
+
+  CREATE TABLE edata (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    kalender_datum DATE NOT NULL,
+    von_name TEXT NOT NULL,
+    bilder TEXT NOT NULL,
+    favorit TINYINT(1) NOT NULL DEFAULT 0,
+    gewicht TEXT NOT NULL,
+    groesse TEXT NOT NULL,
+    kopfumfang TEXT NOT NULL,
+    notiz TEXT NOT NULL,
+    sonstiges TEXT NULL
+  ) CHARACTER SET utf8mb4;
+  ```
+
+- **Ordner:** `uploads/<ordner>/` je Eintrag mit Medien. Die App ruft Dateien nur über `media.php` und
+  `thumb.php` ab.
+- **Mindestumfang:** `stats.php`, `entries.php` (lesen, anlegen, löschen), `favorite.php`, `gallery.php`,
+  `media.php`, `thumb.php` und die Prüfung des Headers `X-API-Key` (sonst `401`). Upload in Stücken,
+  Papierkorb und Verlauf können zunächst fehlen: Die App fällt auf `images[]` zurück, meldet „Der Server
+  kennt den Papierkorb noch nicht.“ und zeigt im Reiter „Verlauf“ einen Hinweis statt der Diagramme.
+
+Alle Aufrufe mit ihren Antworten stehen in der App unter Einstellungen → „Aufbau der API“ und „Aufbau der
+Datenbank“ (beim Datenspeicher „Server“).
+
 ## Ansicht „Verlauf“
 
 Der sechste Reiter zeigt die Messwerte des gewählten Tagebuchs als Kurven
 (Entwicklung: Gewicht, Größe, Kopfumfang; Schwangerschaft: Gewicht,
 Bauchumfang) über 6 Monate, 1 Jahr oder alles, darüber die Kennzahlen
 „… zuletzt“. **Der Server rechnet alles aus, die App zeichnet nur** (Format:
-`docs/verlauf-vertrag.md` im Repo DesignGuide, Version 1). Kommt auf dem
+[`docs/verlauf-vertrag.md`](docs/verlauf-vertrag.md), Version 1). Kommt auf dem
 Server ein Diagramm dazu, erscheint es ohne neues Release.
 
 - `ui/MhVerlauf.kt`: Modell, Einlesen, Skala und Zahlformat, Zwischenspeicher,
@@ -347,7 +407,7 @@ Release-Builds erwarten `key.properties` im Projekt-Root (siehe
 ## CI
 
 `.github/workflows/build-apk.yml` (manuell auslösbar) baut ein signiertes
-APK, hängt es an ein GitHub-Release (`v3.0.0-<run>`) und lädt zusätzlich
+APK, hängt es an ein GitHub-Release (`v3.5.2-<run>`) und lädt zusätzlich
 ein App Bundle in den Play-Track `alpha` (abschaltbar über den
 Workflow-Input `play_upload`). Benötigte Secrets (Namen wie bei den
 Geschwister-Apps): `PLAY_KEYSTORE_BASE64`, `PLAY_KEYSTORE_PASSWORD`,
